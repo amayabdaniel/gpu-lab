@@ -61,11 +61,25 @@ generate "provider" {
 
 # -----------------------------------------------------------------------------
 # Common inputs — injected into every workload
+#
+# Deliberately NOT passing project_id or region. Both reach Terraform
+# through the generated provider.tf and the remote_state block above
+# (${local.project_id} / ${local.region} interpolated as string
+# literals, read from env.hcl's locals), not through the module's
+# variable interface. Passing them as inputs here would set
+# TF_VAR_project_id / TF_VAR_region on every component, which
+# Terraform silently ignores when the matching variables are not
+# declared — the operator-facing hazard being an `inputs = {
+# project_id = "other-project" }` in a component's terragrunt.hcl
+# landing resources in env.hcl's project with no warning. Keep the
+# single source of truth env.hcl → generated provider/backend; do
+# not reintroduce the parallel variable interface the components
+# don't have. Verified with `tflint --enable-rule=
+# terraform_unused_declarations` in both components at the time
+# this comment was written.
 # -----------------------------------------------------------------------------
 inputs = {
-  project_id = local.project_id
-  region     = local.region
-  zone       = local.zone
+  zone = local.zone
 
   # Firewall CIDRs come from env.hcl (which in turn reads env vars).
   # Passing them here means every component below root.hcl inherits
